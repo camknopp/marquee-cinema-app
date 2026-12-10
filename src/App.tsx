@@ -1,11 +1,30 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import heroImg from './assets/hero.png'
 import reactLogo from './assets/react.svg'
 import viteLogo from './assets/vite.svg'
+import { supabase } from './lib/supabase'
 import './App.css'
 
 function App() {
   const [count, setCount] = useState(0)
+  const [dbStatus, setDbStatus] = useState<'checking' | 'connected' | 'error'>('checking')
+  const [theaterCount, setTheaterCount] = useState<number | null>(null)
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
+
+  useEffect(() => {
+    supabase
+      .from('theaters')
+      .select('*', { count: 'exact', head: false })
+      .then(({ data, error, count }) => {
+        if (error) {
+          setDbStatus('error')
+          setErrorMsg(error.message)
+        } else {
+          setDbStatus('connected')
+          setTheaterCount(count ?? data?.length ?? 0)
+        }
+      })
+  }, [])
 
   return (
     <>
@@ -21,6 +40,24 @@ function App() {
             Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
           </p>
         </div>
+
+        <div style={{
+          margin: '1rem auto',
+          padding: '0.75rem 1.25rem',
+          borderRadius: '8px',
+          border: '1px solid',
+          maxWidth: '340px',
+          textAlign: 'left',
+          fontSize: '0.9rem',
+          borderColor: dbStatus === 'connected' ? '#22c55e' : dbStatus === 'error' ? '#ef4444' : '#888',
+          background: dbStatus === 'connected' ? '#052e1620' : dbStatus === 'error' ? '#450a0a20' : '#11111180',
+        }}>
+          <strong>Supabase: </strong>
+          {dbStatus === 'checking' && 'Connecting...'}
+          {dbStatus === 'connected' && `Connected — ${theaterCount} theater${theaterCount === 1 ? '' : 's'} found`}
+          {dbStatus === 'error' && `Error: ${errorMsg}`}
+        </div>
+
         <button
           type="button"
           className="counter"
