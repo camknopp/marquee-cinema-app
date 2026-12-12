@@ -54,6 +54,9 @@ router.post('/', async (req, res) => {
     if (bookingErr.message.includes('SEATS_TAKEN')) {
       return res.status(409).json({ error: 'One or more seats were just taken. Please choose different seats.' })
     }
+    if (bookingErr.message.includes('INVALID_SEATS')) {
+      return res.status(400).json({ error: 'One or more seats do not belong to this screen.' })
+    }
     return res.status(500).json({ error: 'Failed to create booking' })
   }
 

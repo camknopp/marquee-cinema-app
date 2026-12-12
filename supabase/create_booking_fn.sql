@@ -1,7 +1,5 @@
 -- Atomic booking function — run this in the Supabase SQL Editor
---
--- Uses FOR UPDATE to lock the showtime row, preventing two simultaneous
--- bookings from both seeing the same seat as available.
+-- Re-run to update the function (create or replace).
 
 create or replace function create_booking(
   p_showtime_id  uuid,
@@ -15,6 +13,15 @@ declare
 begin
   -- Lock the showtime row so concurrent calls queue up here instead of racing
   perform id from showtimes where id = p_showtime_id for update;
+
+  -- Reject any seat that doesn't belong to this showtime's screen
+  if exists (
+    select 1 from seats
+    where id = any(p_seat_ids)
+      and screen_id != (select screen_id from showtimes where id = p_showtime_id)
+  ) then
+    raise exception 'INVALID_SEATS';
+  end if;
 
   -- Check whether any requested seat is already in a non-cancelled booking
   select count(*) into v_already_booked
