@@ -17,6 +17,7 @@ export default function ShowtimeSelection() {
   const [movie, setMovie] = useState<any>(null)
   const [showtimes, setShowtimes] = useState<any[]>([])
   const [selectedDate, setSelectedDate] = useState<string>('')
+  const [selectedCity, setSelectedCity] = useState<string>('')
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -31,7 +32,12 @@ export default function ShowtimeSelection() {
   }, [movieId])
 
   const availableDates = [...new Set(showtimes.map(st => toDateKey(st.start_time)))]
-  const filtered = showtimes.filter(st => toDateKey(st.start_time) === selectedDate)
+  const availableCities = [...new Set(showtimes.map(st => st.screen.theater.city as string))].sort()
+
+  const filtered = showtimes.filter(st =>
+    toDateKey(st.start_time) === selectedDate &&
+    (selectedCity === '' || st.screen.theater.city === selectedCity)
+  )
 
   const byTheater = filtered.reduce<Record<string, any[]>>((acc, st) => {
     const tid = st.screen.theater_id
@@ -74,6 +80,24 @@ export default function ShowtimeSelection() {
                 onClick={() => setSelectedDate(date)}
               >
                 {date}
+              </button>
+            ))}
+          </div>
+
+          <div className="date-tabs" style={{ marginBottom: 8 }}>
+            <button
+              className={`date-tab${selectedCity === '' ? ' active' : ''}`}
+              onClick={() => setSelectedCity('')}
+            >
+              All Locations
+            </button>
+            {availableCities.map(city => (
+              <button
+                key={city}
+                className={`date-tab${selectedCity === city ? ' active' : ''}`}
+                onClick={() => setSelectedCity(city)}
+              >
+                {city}
               </button>
             ))}
           </div>

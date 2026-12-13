@@ -55,25 +55,37 @@ cross join generate_series(1, 10) as row_num
 cross join generate_series(1, 20) as seat_num
 where s.screen_type = 'imax';
 
--- ─── Showtimes (next 5 days, 3 slots/day, movies rotate across screens) ──────
+-- ─── Showtimes (next 14 days, 5 slots/day, movies rotate every 2 days per screen) ───
+-- Standard pricing: $10.99 / $12.99 / $14.99.  IMAX adds $4 per ticket.
 insert into showtimes (movie_id, screen_id, start_time, end_time, base_price)
 with
-  movie_ranked  as (select id, duration_minutes, row_number() over (order by created_at) - 1 as idx from movies),
-  screen_ranked as (select id,                   row_number() over (order by created_at) - 1 as idx from screens),
-  movie_count   as (select count(*)::int as n from movies),
-  slots(offset_days, show_hour, price) as (
-    values (0,13,12.99),(0,17,12.99),(0,20,14.99),
-           (1,13,12.99),(1,17,12.99),(1,20,14.99),
-           (2,13,12.99),(2,17,12.99),(2,20,14.99),
-           (3,13,12.99),(3,17,12.99),(3,20,14.99),
-           (4,13,12.99),(4,17,12.99),(4,20,14.99)
+  movie_ranked as (
+    select id, duration_minutes,
+           row_number() over (order by title) - 1 as idx
+    from movies
+  ),
+  screen_ranked as (
+    select id, screen_type,
+           row_number() over (order by created_at) - 1 as idx
+    from screens
+  ),
+  movie_count as (select count(*)::int as n from movies),
+  day_offsets as (select generate_series(0, 13) as d),
+  show_slots(h, mi, std_price, imax_price) as (
+    values
+      (10, 30, 10.99, 14.99),
+      (13,  0, 12.99, 16.99),
+      (16,  0, 12.99, 16.99),
+      (19,  0, 14.99, 18.99),
+      (21, 30, 12.99, 16.99)
   )
 select
-  m.id,
-  sc.id,
-  (current_date + sl.offset_days + make_interval(hours => sl.show_hour))::timestamptz,
-  (current_date + sl.offset_days + make_interval(hours => sl.show_hour) + make_interval(mins => m.duration_minutes + 20))::timestamptz,
-  sl.price
+  mo.id                                                                                        as movie_id,
+  sc.id                                                                                        as screen_id,
+  (current_date + dy.d + make_interval(hours => sl.h, mins => sl.mi))::timestamptz            as start_time,
+  (current_date + dy.d + make_interval(hours => sl.h, mins => sl.mi + mo.duration_minutes + 20))::timestamptz as end_time,
+  case sc.screen_type when 'imax' then sl.imax_price else sl.std_price end                    as base_price
 from screen_ranked sc
-cross join slots sl
-join movie_ranked m on m.idx = (sc.idx + sl.offset_days + sl.show_hour) % (select n from movie_count);
+cross join day_offsets dy
+cross join show_slots sl
+join movie_ranked mo on mo.idx = (sc.idx + (dy.d / 2)) % (select n from movie_count);

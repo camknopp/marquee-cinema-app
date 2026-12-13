@@ -19,6 +19,16 @@ router.get('/theaters/:id/screens', async (req, res) => {
   res.json(data)
 })
 
+router.get('/screens/:id/showtimes', async (req, res) => {
+  const { data, error } = await supabase
+    .from('showtimes')
+    .select('id, start_time, end_time, movie:movies(title)')
+    .eq('screen_id', req.params.id)
+    .order('start_time')
+  if (error) return res.status(500).json({ error: 'Failed to fetch showtimes' })
+  res.json(data)
+})
+
 router.post('/movies', async (req, res) => {
   const { title, description, duration_minutes, rating, genre, poster_url } = req.body as {
     title: string
