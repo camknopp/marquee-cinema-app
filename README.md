@@ -1,75 +1,138 @@
-# React + TypeScript + Vite
+# Marquee Cinema
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A full-stack cinema booking application built with React, Node.js/Express, and Supabase.
 
-Currently, two official plugins are available:
+---
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Getting Started
 
-## React Compiler
+### Prerequisites
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- Node.js 18+
+- [Supabase CLI](https://supabase.com/docs/guides/cli)
+- Docker (required by Supabase CLI for local development)
 
-## Expanding the ESLint configuration
+### 1. Install dependencies
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+```bash
+# Frontend
+npm install
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+# Backend
+cd server && npm install
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+### 2. Start local Supabase
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+```bash
+supabase start
+```
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+This starts a local Postgres instance with PostgREST, Auth, and Realtime. On first run it will apply all migrations under `supabase/migrations/` automatically.
+
+Take note of the output — you'll need the **API URL**, **anon key**, and **service_role key**.
+
+### 3. Configure environment variables
+
+**Frontend** — create `.env` in the project root:
 
 ```
+VITE_API_URL=http://localhost:3001
+```
+
+**Backend** — create `server/.env`:
+
+```
+PORT=3001
+SUPABASE_URL=http://localhost:54321
+SUPABASE_SERVICE_ROLE_KEY=<service_role key from supabase start>
+CLIENT_URL=http://localhost:5173
+ADMIN_SECRET=<choose a secret for the admin dashboard>
+```
+
+### 4. Seed the database (optional)
+
+To populate the app with sample movies, theaters, and showtimes:
+
+```bash
+supabase db reset
+```
+
+This runs all migrations and then `supabase/seed.sql`.
+
+### 5. Start the backend
+
+```bash
+cd server && npm run dev
+```
+
+The API server starts at `http://localhost:3001`.
+
+### 6. Start the frontend
+
+```bash
+npm run dev
+```
+
+The app is available at `http://localhost:5173`.
+
+### 7. Admin dashboard
+
+Navigate to `http://localhost:5173/admin/login` and enter the value you set for `ADMIN_SECRET` to access the admin dashboard, where you can add movies and schedule showtimes.
+
+---
+
+## Running Tests
+
+The integration test suite runs against the local Supabase instance.
+
+```bash
+# Make sure local Supabase is running first
+supabase start
+
+# Run all tests
+cd server && npm test
+```
+
+---
+
+## Questions from recruiter email
+
+### Overall application architecture and design approach
+React UI frontend, Node.js/express backend, Supabase db
+1) Read through problem description several times to ensure I understood what was being asked.
+2) Create simple frontend that directly queries Supabase with seeded data for proof of concept
+3) Add express js backend to query db and change frontend to call this
+4) Add supabase function that prevents double booking a given seat and error messaging on serverside
+5) Add automated tests to ensure that this functionality actually works as expected when many users try to book the same seat at the same time (and other errors)
+6) Improve frontend UI to look nicer and more professional (use Gemini Nano Banana to generate png assets and page design ideas)
+7) Add Supabase realtime functionality to show special color on seats that are currently being checked-out by another user
+8) 
+
+### How the application solves the cinema booking problem
+Locks database row when booking seats, so that another user cannot simultaneously book the same seat. Additionally, uses Supabase realtime to show which seats are currently being checked-out.
+
+### Key technical decisions and the reasoning behind them
+1) What data structures/tables would be needed in order to store the data necessary for a seat booking? And what type of db?
+    Theaters, screen, movies, showtimes, seats, customers, bookings, booking_seats
+    relational database so that we can link all these tables together
+
+2) What tech stack should I use? 
+    React, Typescript, Express, Supabase because they are easy to use and quick to build a web app with.
+
+3) How do we prevent a user from spamming the server with requests?
+express-rate-limit 
+
+4) How does the server verify the origin of the incoming request?
+Supabase auth jwt
+
+
+### Assumptions and trade-offs made during development
+1) Trade-offs: 
+
+### Additional considerations and potential improvements
+1) Add ability for users to create accounts, view/change booking history
+2) End-to-end tests
+3) Caching of the movies/showtimes read
+4) Admin dashboard for adding movies and showtimes and checking out customers at front desk
+5) Third-party API integrations: email confirmation, Stripe payment

@@ -1,11 +1,13 @@
 import { Router } from 'express'
 import { supabase } from '../lib/supabase.js'
+import { bookingLimiter } from '../middleware/rateLimiter.js'
+import { supabaseAuth } from '../middleware/supabaseAuth.js'
 
 const router = Router()
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-router.post('/', async (req, res) => {
+router.post('/', bookingLimiter, supabaseAuth, async (req, res) => {
   const { showtimeId, seatIds, customer } = req.body as {
     showtimeId: string
     seatIds: string[]

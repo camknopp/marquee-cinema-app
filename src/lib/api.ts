@@ -1,3 +1,5 @@
+import { supabase } from './supabase'
+
 const BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:3001'
 
 async function get<T>(path: string): Promise<T> {
@@ -10,9 +12,14 @@ async function get<T>(path: string): Promise<T> {
 }
 
 async function post<T>(path: string, body: unknown): Promise<T> {
+  const { data: { session } } = await supabase.auth.getSession()
+  const token = session?.access_token
   const res = await fetch(`${BASE}${path}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
     body: JSON.stringify(body),
   })
   if (!res.ok) {

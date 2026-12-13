@@ -1,8 +1,11 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import request from 'supertest'
+import express from 'express'
 import { createClient } from '@supabase/supabase-js'
 import app from '../app.js'
 import { supabase } from '../lib/supabase.js'
+import { createBookingLimiter } from '../middleware/rateLimiter.js'
+import { supabaseAuth } from '../middleware/supabaseAuth.js'
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -25,12 +28,14 @@ interface Ctx {
 
 let ctx: Ctx
 
-// Anon Supabase client — bypasses our Express server, talks to PostgREST directly.
-// Used only by the RLS test (Test G).
+// Anon Supabase client — used for the RLS test (Test G) and to obtain
+// a valid anonymous JWT for all booking requests.
 const anonSupabase = createClient(
   process.env.SUPABASE_URL!,
   process.env.SUPABASE_ANON_KEY!,
 )
+
+let authToken = ''
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -63,6 +68,12 @@ async function cleanupTestData() {
 beforeAll(async () => {
   if (!process.env.SUPABASE_URL?.includes('127.0.0.1') && !process.env.SUPABASE_URL?.includes('localhost'))
     throw new Error('Refusing to run destructive tests against a non-local database')
+
+  // Obtain a valid anonymous JWT so booking requests pass supabaseAuth.
+  const { data, error: authErr } = await anonSupabase.auth.signInAnonymously()
+  if (authErr) throw new Error(`Anonymous sign-in failed: ${authErr.message}`)
+  authToken = data.session?.access_token ?? ''
+  if (!authToken) throw new Error('No access token returned from anonymous sign-in')
 
   await cleanupTestData()
 
@@ -141,6 +152,7 @@ describe('Test A: 50 parallel requests for one seat', () => {
       Array.from({ length: 50 }, (_, i) =>
         request(app)
           .post('/api/bookings')
+          .set('Authorization', `Bearer ${authToken}`)
           .send({ showtimeId: ctx.showtimeId, seatIds: [ctx.seatA], customer: customer(`a-${i}`) })
       )
     )
@@ -174,11 +186,11 @@ describe('Test B: overlapping multi-seat orders', () => {
       const [b1, b2, b3] = freshSeats!.map(s => s.id)
 
       const [r1, r2] = await Promise.all([
-        request(app).post('/api/bookings').send({
+        request(app).post('/api/bookings').set('Authorization', `Bearer ${authToken}`).send({
           showtimeId: ctx.showtimeId, seatIds: [b1, b2],
           customer: { firstName: 'Order', lastName: 'One', email: `${EMAIL_PREFIX}b-${i}-1@example.com` },
         }),
-        request(app).post('/api/bookings').send({
+        request(app).post('/api/bookings').set('Authorization', `Bearer ${authToken}`).send({
           showtimeId: ctx.showtimeId, seatIds: [b2, b3],
           customer: { firstName: 'Order', lastName: 'Two', email: `${EMAIL_PREFIX}b-${i}-2@example.com` },
         }),
@@ -206,7 +218,7 @@ describe('Test B: overlapping multi-seat orders', () => {
 
 describe('Test C: seat from a different screen', () => {
   it('returns 400 and writes no booking or booking_seats to the DB', async () => {
-    const r = await request(app).post('/api/bookings').send({
+    const r = await request(app).post('/api/bookings').set('Authorization', `Bearer ${authToken}`).send({
       showtimeId: ctx.showtimeId,
       seatIds: [ctx.wrongSeat],
       customer: customer('c-wrong-screen'),
@@ -243,11 +255,11 @@ describe('Test D: same email, two concurrent bookings for different seats', () =
   it('both return 201 and produce two distinct bookings for one customer', async () => {
     // seatB1 and seatB2 are unused at this point in the suite
     const [r1, r2] = await Promise.all([
-      request(app).post('/api/bookings').send({
+      request(app).post('/api/bookings').set('Authorization', `Bearer ${authToken}`).send({
         showtimeId: ctx.showtimeId, seatIds: [ctx.seatB1],
         customer: { firstName: 'Repeat', lastName: 'Buyer', email: `${EMAIL_PREFIX}d-repeat@example.com` },
       }),
-      request(app).post('/api/bookings').send({
+      request(app).post('/api/bookings').set('Authorization', `Bearer ${authToken}`).send({
         showtimeId: ctx.showtimeId, seatIds: [ctx.seatB2],
         customer: { firstName: 'Repeat', lastName: 'Buyer', email: `${EMAIL_PREFIX}d-repeat@example.com` },
       }),
@@ -279,7 +291,7 @@ describe('Test D: same email, two concurrent bookings for different seats', () =
 describe('Test E: duplicate seat ID in one request', () => {
   it('returns 400 without touching the database', async () => {
     // seatB3 is unbooked at this point — sending it twice should be rejected cleanly
-    const r = await request(app).post('/api/bookings').send({
+    const r = await request(app).post('/api/bookings').set('Authorization', `Bearer ${authToken}`).send({
       showtimeId: ctx.showtimeId,
       seatIds: [ctx.seatB3, ctx.seatB3],
       customer: customer('e-dup'),
@@ -300,14 +312,14 @@ describe('Test E: duplicate seat ID in one request', () => {
 
 describe('Test F: bad input', () => {
   it('empty seatIds returns 400', async () => {
-    const r = await request(app).post('/api/bookings').send({
+    const r = await request(app).post('/api/bookings').set('Authorization', `Bearer ${authToken}`).send({
       showtimeId: ctx.showtimeId, seatIds: [], customer: customer('f-empty'),
     })
     expect(r.status).toBe(400)
   })
 
   it('non-UUID seat IDs return 400', async () => {
-    const r = await request(app).post('/api/bookings').send({
+    const r = await request(app).post('/api/bookings').set('Authorization', `Bearer ${authToken}`).send({
       showtimeId: ctx.showtimeId, seatIds: ['not-a-uuid', 'also-bad'], customer: customer('f-baduuid'),
     })
     expect(r.status).toBe(400)
@@ -315,7 +327,7 @@ describe('Test F: bad input', () => {
   })
 
   it('non-UUID showtimeId returns 400', async () => {
-    const r = await request(app).post('/api/bookings').send({
+    const r = await request(app).post('/api/bookings').set('Authorization', `Bearer ${authToken}`).send({
       showtimeId: 'not-a-uuid', seatIds: [ctx.seatB3], customer: customer('f-badshow'),
     })
     expect(r.status).toBe(400)
@@ -323,7 +335,7 @@ describe('Test F: bad input', () => {
   })
 
   it('valid UUID showtime that does not exist returns 404', async () => {
-    const r = await request(app).post('/api/bookings').send({
+    const r = await request(app).post('/api/bookings').set('Authorization', `Bearer ${authToken}`).send({
       showtimeId: '00000000-0000-0000-0000-000000000000',
       seatIds: [ctx.seatB3],
       customer: customer('f-noshow'),
@@ -332,7 +344,7 @@ describe('Test F: bad input', () => {
   })
 
   it('showtime in the past returns 400', async () => {
-    const r = await request(app).post('/api/bookings').send({
+    const r = await request(app).post('/api/bookings').set('Authorization', `Bearer ${authToken}`).send({
       showtimeId: ctx.pastShowtimeId, seatIds: [ctx.seatB3], customer: customer('f-past'),
     })
     expect(r.status).toBe(400)
@@ -340,7 +352,7 @@ describe('Test F: bad input', () => {
   })
 
   it('missing email returns 400', async () => {
-    const r = await request(app).post('/api/bookings').send({
+    const r = await request(app).post('/api/bookings').set('Authorization', `Bearer ${authToken}`).send({
       showtimeId: ctx.showtimeId, seatIds: [ctx.seatB3],
       customer: { firstName: 'No', lastName: 'Email' },
     })
@@ -368,6 +380,77 @@ describe('Test G: RLS blocks direct inserts via the anon key', () => {
       price:      12.99,
     })
     expect(error, 'insert should be rejected').not.toBeNull()
+  })
+})
+
+// ─── Test I: supabaseAuth middleware ─────────────────────────────────────────
+
+describe('Test I: supabaseAuth — Supabase JWT enforcement', () => {
+  it('returns 401 when Authorization header is missing', async () => {
+    const r = await request(app)
+      .post('/api/bookings')
+      .send({ showtimeId: ctx.showtimeId, seatIds: [ctx.seatB3], customer: customer('i-noauth') })
+    expect(r.status).toBe(401)
+    expect(r.body.error).toMatch(/unauthorized/i)
+  })
+
+  it('returns 401 when the token is not a valid Supabase JWT', async () => {
+    const r = await request(app)
+      .post('/api/bookings')
+      .set('Authorization', 'Bearer not.a.valid.jwt')
+      .send({ showtimeId: ctx.showtimeId, seatIds: [ctx.seatB3], customer: customer('i-badtoken') })
+    expect(r.status).toBe(401)
+    expect(r.body.error).toMatch(/unauthorized/i)
+  })
+
+  it('passes through when token is valid (empty seatIds → 400 proves middleware accepted the token)', async () => {
+    const r = await request(app)
+      .post('/api/bookings')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ showtimeId: ctx.showtimeId, seatIds: [], customer: customer('i-goodtoken') })
+    expect(r.status).toBe(400)
+  })
+})
+
+// ─── Test J: booking rate limiter ────────────────────────────────────────────
+
+describe('Test J: booking rate limiter', () => {
+  // Isolated Express app with a 3-request limit and the same middleware stack
+  // as the real route, so we can exhaust the window without touching the DB.
+  const limiterApp = express()
+  limiterApp.use(express.json())
+  limiterApp.post('/api/bookings', createBookingLimiter(3), supabaseAuth, (_req, res) => res.json({ ok: true }))
+
+  it('allows requests up to the limit', async () => {
+    for (let i = 0; i < 3; i++) {
+      const r = await request(limiterApp)
+        .post('/api/bookings')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({})
+      expect(r.status, `request ${i + 1} should pass`).toBe(200)
+      expect(r.headers['ratelimit-remaining']).toBe(String(2 - i))
+    }
+  })
+
+  it('returns 429 on the request that exceeds the limit', async () => {
+    // The previous it() consumed all 3 slots for this app instance.
+    const r = await request(limiterApp)
+      .post('/api/bookings')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({})
+    expect(r.status).toBe(429)
+    expect(r.body.error).toMatch(/too many/i)
+  })
+
+  it('still enforces supabaseAuth even when under the rate limit', async () => {
+    const freshApp = express()
+    freshApp.use(express.json())
+    freshApp.post('/api/bookings', createBookingLimiter(3), supabaseAuth, (_req, res) => res.json({ ok: true }))
+
+    const r = await request(freshApp)
+      .post('/api/bookings')
+      .send({}) // no Authorization header
+    expect(r.status).toBe(401)
   })
 })
 

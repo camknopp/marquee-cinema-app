@@ -1,14 +1,11 @@
+import { useEffect } from 'react'
 import { Routes, Route, Link } from 'react-router-dom'
+import { supabase } from './lib/supabase'
 import MovieGrid from './pages/MovieGrid'
 import ShowtimeSelection from './pages/ShowtimeSelection'
 import SeatMap from './pages/SeatMap'
 import Checkout from './pages/Checkout'
 import Confirmation from './pages/Confirmation'
-import AdminRoute from './components/AdminRoute'
-import AdminLogin from './pages/admin/AdminLogin'
-import AdminDashboard from './pages/admin/AdminDashboard'
-import AddMoviePage from './pages/admin/AddMoviePage'
-import AddShowtimePage from './pages/admin/AddShowtimePage'
 import signImg from './assets/sign.png'
 import leftCurtain from './assets/left-curtain.png'
 import rightCurtain from './assets/right-curtain.png'
@@ -16,6 +13,12 @@ import topCurtain from './assets/top-curtain.png'
 import './App.css'
 
 export default function App() {
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (!session) supabase.auth.signInAnonymously()
+    })
+  }, [])
+
   return (
     <>
       <img id="curtain-left" src={leftCurtain} alt="" aria-hidden="true" />
@@ -38,16 +41,6 @@ export default function App() {
         </Routes>
       </div>
 
-      {/* Admin routes render outside #page-content so the full-page overlay
-          sits in the root stacking context, above the sticky hero (z-index 25). */}
-      <Routes>
-        <Route path="/admin/login" element={<AdminLogin />} />
-        <Route element={<AdminRoute />}>
-          <Route path="/admin" element={<AdminDashboard />} />
-          <Route path="/admin/movies/new" element={<AddMoviePage />} />
-          <Route path="/admin/showtimes/new" element={<AddShowtimePage />} />
-        </Route>
-      </Routes>
     </>
   )
 }
