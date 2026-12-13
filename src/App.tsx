@@ -4,6 +4,11 @@ import ShowtimeSelection from './pages/ShowtimeSelection'
 import SeatMap from './pages/SeatMap'
 import Checkout from './pages/Checkout'
 import Confirmation from './pages/Confirmation'
+import AdminRoute from './components/AdminRoute'
+import AdminLogin from './pages/admin/AdminLogin'
+import AdminDashboard from './pages/admin/AdminDashboard'
+import AddMoviePage from './pages/admin/AddMoviePage'
+import AddShowtimePage from './pages/admin/AddShowtimePage'
 import signImg from './assets/sign.png'
 import leftCurtain from './assets/left-curtain.png'
 import rightCurtain from './assets/right-curtain.png'
@@ -32,6 +37,17 @@ export default function App() {
           <Route path="/booking/:bookingId" element={<Confirmation />} />
         </Routes>
       </div>
+
+      {/* Admin routes render outside #page-content so the full-page overlay
+          sits in the root stacking context, above the sticky hero (z-index 25). */}
+      <Routes>
+        <Route path="/admin/login" element={<AdminLogin />} />
+        <Route element={<AdminRoute />}>
+          <Route path="/admin" element={<AdminDashboard />} />
+          <Route path="/admin/movies/new" element={<AddMoviePage />} />
+          <Route path="/admin/showtimes/new" element={<AddShowtimePage />} />
+        </Route>
+      </Routes>
     </>
   )
 }
