@@ -1,9 +1,10 @@
 import { Router } from 'express'
 import { supabase } from '../lib/supabase.js'
+import { cache } from '../middleware/cache.js'
 
 const router = Router()
 
-router.get('/:id', async (req, res) => {
+router.get('/:id', cache(300), async (req, res) => {
   const { data, error } = await supabase
     .from('showtimes')
     .select('*, screen:screens(*, theater:theaters(*)), movie:movies(*)')
@@ -13,7 +14,7 @@ router.get('/:id', async (req, res) => {
   res.json(data)
 })
 
-router.get('/:id/seats', async (req, res) => {
+router.get('/:id/seats', (_req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next() }, async (req, res) => {
   const showtimeId = req.params.id
 
   const { data: showtime, error: stErr } = await supabase

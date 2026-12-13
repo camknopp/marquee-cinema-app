@@ -100,14 +100,15 @@ cd server && npm test
 
 ### Overall application architecture and design approach
 React UI frontend, Node.js/express backend, Supabase db
+
 1) Read through problem description several times to ensure I understood what was being asked.
 2) Create simple frontend that directly queries Supabase with seeded data for proof of concept
-3) Add express js backend to query db and change frontend to call this
+3) Add express js backend to query db and change frontend to call this backend
 4) Add supabase function that prevents double booking a given seat and error messaging on serverside
 5) Add automated tests to ensure that this functionality actually works as expected when many users try to book the same seat at the same time (and other errors)
 6) Improve frontend UI to look nicer and more professional (use Gemini Nano Banana to generate png assets and page design ideas)
 7) Add Supabase realtime functionality to show special color on seats that are currently being checked-out by another user
-8) 
+8) Add rate limiter, supabase auth, and caching to improve scalability and security
 
 ### How the application solves the cinema booking problem
 Locks database row when booking seats, so that another user cannot simultaneously book the same seat. Additionally, uses Supabase realtime to show which seats are currently being checked-out.
@@ -121,18 +122,20 @@ Locks database row when booking seats, so that another user cannot simultaneousl
     React, Typescript, Express, Supabase because they are easy to use and quick to build a web app with.
 
 3) How do we prevent a user from spamming the server with requests?
-express-rate-limit 
+    express-rate-limit 
 
 4) How does the server verify the origin of the incoming request?
-Supabase auth jwt
+    Supabase auth jwt with anoynmous sign-in so that user's can do guest checkout 
+
+5) How can we handle high server load?
+    in-memory caching for movies and showtimes, NO caching for seats (if I did this then users would erreneously think booked seats were available)
 
 
 ### Assumptions and trade-offs made during development
 1) Trade-offs: 
 
 ### Additional considerations and potential improvements
-1) Add ability for users to create accounts, view/change booking history
+1) Add ability for users to create accounts, view booking history, change/cancel bookings
 2) End-to-end tests
-3) Caching of the movies/showtimes read
-4) Admin dashboard for adding movies and showtimes and checking out customers at front desk
-5) Third-party API integrations: email confirmation, Stripe payment
+3) Admin dashboard for adding movies and showtimes and checking out customers at front desk
+4) Third-party API integrations: email confirmation, Stripe payment
