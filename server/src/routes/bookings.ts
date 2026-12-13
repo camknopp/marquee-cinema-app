@@ -3,6 +3,8 @@ import { supabase } from '../lib/supabase.js'
 
 const router = Router()
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 router.post('/', async (req, res) => {
   const { showtimeId, seatIds, customer } = req.body as {
     showtimeId: string
@@ -14,14 +16,30 @@ router.post('/', async (req, res) => {
     return res.status(400).json({ error: 'showtimeId, seatIds, and customer.email are required' })
   }
 
-  // 1. Fetch the showtime to get the authoritative base_price (never trust the client for price)
+  if (!UUID_RE.test(showtimeId)) {
+    return res.status(400).json({ error: 'showtimeId must be a valid UUID' })
+  }
+
+  if (!Array.isArray(seatIds) || !seatIds.every(id => typeof id === 'string' && UUID_RE.test(id))) {
+    return res.status(400).json({ error: 'Each seat ID must be a valid UUID' })
+  }
+
+  if (new Set(seatIds).size !== seatIds.length) {
+    return res.status(400).json({ error: 'seatIds must not contain duplicates' })
+  }
+
+  // 1. Fetch the showtime — also validates it exists and grabs the authoritative price
   const { data: showtime, error: stErr } = await supabase
     .from('showtimes')
-    .select('base_price')
+    .select('base_price, start_time')
     .eq('id', showtimeId)
     .single()
 
   if (stErr || !showtime) return res.status(404).json({ error: 'Showtime not found' })
+
+  if (new Date(showtime.start_time) < new Date()) {
+    return res.status(400).json({ error: 'Cannot book seats for a showtime that has already started' })
+  }
 
   // 2. Upsert customer by email
   const { data: cust, error: custErr } = await supabase
