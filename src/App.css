@@ -341,6 +341,34 @@
   h1 { margin: 0 0 32px; }
 }
 
+.checkout-timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--text-h);
+  background: var(--accent-bg);
+  border: 1px solid var(--accent-border);
+  border-radius: 6px;
+  padding: 8px 14px;
+  margin-bottom: 20px;
+  margin-left: 10px;
+
+  strong { font-variant-numeric: tabular-nums; }
+
+  &.checkout-timer--urgent {
+    background: rgba(220, 38, 38, 0.1);
+    border-color: rgba(220, 38, 38, 0.5);
+    color: #dc2626;
+    animation: timer-pulse 1s ease-in-out infinite;
+  }
+}
+
+@keyframes timer-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.65; }
+}
+
 .checkout-layout {
   display: grid;
   grid-template-columns: 1fr 1fr;

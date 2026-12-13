@@ -1,6 +1,8 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
+
+const CHECKOUT_TIMEOUT = 1 * 60
 
 export default function Checkout() {
   const location = useLocation()
@@ -15,14 +17,29 @@ export default function Checkout() {
   const [form, setForm] = useState({ firstName: '', lastName: '', email: '', phone: '' })
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [timeLeft, setTimeLeft] = useState(CHECKOUT_TIMEOUT)
+  const confirmedRef = useRef(false)
 
   useEffect(() => {
     if (!showtimeId || !selectedSeatIds?.length) { navigate('/'); return }
     Promise.all([
       api.showtimes.get(showtimeId),
-      // Filter the seat list down to just the selected ones
       api.showtimes.seats(showtimeId).then(all => all.filter((s: any) => selectedSeatIds.includes(s.id))),
     ]).then(([st, s]) => { setShowtime(st); setSeats(s) })
+  }, [])
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setTimeLeft(t => {
+        if (t <= 1) {
+          clearInterval(interval)
+          if (!confirmedRef.current) navigate(-1)
+          return 0
+        }
+        return t - 1
+      })
+    }, 1000)
+    return () => clearInterval(interval)
   }, [])
 
   async function handleConfirm() {
@@ -40,12 +57,18 @@ export default function Checkout() {
           phone: form.phone || undefined,
         },
       })
+      confirmedRef.current = true
       navigate(`/booking/${bookingId}`)
     } catch (err: any) {
       setError(err.message ?? 'Something went wrong. Please try again.')
       setSubmitting(false)
     }
   }
+
+  const minutes = Math.floor(timeLeft / 60)
+  const seconds = timeLeft % 60
+  const timerLabel = `${minutes}:${String(seconds).padStart(2, '0')}`
+  const timerUrgent = timeLeft <= 60
 
   if (!showtime) return <div className="page-loading">Loading...</div>
 
@@ -56,6 +79,10 @@ export default function Checkout() {
   return (
     <main className="checkout-page">
       <button className="back-link" onClick={() => navigate(-1)}>← Back</button>
+      <div className={`checkout-timer${timerUrgent ? ' checkout-timer--urgent' : ''}`}>
+        <span className="checkout-timer__icon">⏱</span>
+        <span>Seats held for <strong>{timerLabel}</strong></span>
+      </div>
       <h1>Review & Confirm</h1>
 
       <div className="checkout-layout">
