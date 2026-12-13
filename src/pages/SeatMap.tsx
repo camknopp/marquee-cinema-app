@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
+import { useSeatHolds } from '../lib/useSeatHolds'
 
 export default function SeatMap() {
   const { showtimeId } = useParams<{ showtimeId: string }>()
   const navigate = useNavigate()
+  const heldByOthers = useSeatHolds(showtimeId)
 
   const [showtime, setShowtime] = useState<any>(null)
   const [seats, setSeats] = useState<any[]>([])
@@ -19,7 +21,7 @@ export default function SeatMap() {
   }, [showtimeId])
 
   function toggleSeat(seat: any) {
-    if (seat.is_booked) return
+    if (seat.is_booked || heldByOthers.has(seat.id)) return
     setSelectedSeatIds(prev => {
       const next = new Set(prev)
       next.has(seat.id) ? next.delete(seat.id) : next.add(seat.id)
@@ -66,15 +68,18 @@ export default function SeatMap() {
           <div className="seat-row" key={rowLabel}>
             <span className="row-label">{rowLabel}</span>
             <div className="seats">
-              {rowSeats.map(seat => (
-                <button
-                  key={seat.id}
-                  className={`seat seat-${seat.seat_type}${seat.is_booked ? ' booked' : ''}${selectedSeatIds.has(seat.id) ? ' selected' : ''}`}
-                  onClick={() => toggleSeat(seat)}
-                  disabled={seat.is_booked}
-                  title={`${rowLabel}${seat.seat_number} — ${seat.seat_type}`}
-                />
-              ))}
+              {rowSeats.map(seat => {
+                const isHeld = heldByOthers.has(seat.id)
+                return (
+                  <button
+                    key={seat.id}
+                    className={`seat seat-${seat.seat_type}${seat.is_booked ? ' booked' : ''}${isHeld ? ' held' : ''}${selectedSeatIds.has(seat.id) ? ' selected' : ''}`}
+                    onClick={() => toggleSeat(seat)}
+                    disabled={seat.is_booked || isHeld}
+                    title={`${rowLabel}${seat.seat_number} — ${seat.seat_type}${isHeld ? ' (being checked out)' : ''}`}
+                  />
+                )
+              })}
             </div>
             <span className="row-label">{rowLabel}</span>
           </div>
@@ -86,6 +91,7 @@ export default function SeatMap() {
         <span className="legend-item"><span className="seat seat-premium legend-swatch" /> Premium</span>
         <span className="legend-item"><span className="seat seat-accessible legend-swatch" /> Accessible</span>
         <span className="legend-item"><span className="seat booked legend-swatch" /> Taken</span>
+        <span className="legend-item"><span className="seat held legend-swatch" /> Being checked out</span>
         <span className="legend-item"><span className="seat selected legend-swatch" /> Selected</span>
       </div>
 

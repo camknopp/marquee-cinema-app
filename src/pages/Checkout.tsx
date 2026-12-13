@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
+import { useSeatHolds } from '../lib/useSeatHolds'
 
 const CHECKOUT_TIMEOUT = 1 * 60
 
@@ -19,6 +20,8 @@ export default function Checkout() {
   const [error, setError] = useState<string | null>(null)
   const [timeLeft, setTimeLeft] = useState(CHECKOUT_TIMEOUT)
   const confirmedRef = useRef(false)
+
+  useSeatHolds(showtimeId, selectedSeatIds ?? [])
 
   useEffect(() => {
     if (!showtimeId || !selectedSeatIds?.length) { navigate('/'); return }

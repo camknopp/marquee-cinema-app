@@ -294,6 +294,7 @@
 .seat-premium   { background: #92400e; border-color: #b45309; }
 .seat-accessible { background: #1e40af; border-color: #3b82f6; }
 .seat.booked    { background: #374151; border-color: #4b5563; opacity: 0.4; }
+.seat.held      { background: #78350f; border-color: #d97706; opacity: 0.7; }
 .seat.selected  { background: var(--accent) !important; border-color: var(--accent) !important; opacity: 1; }
 
 .legend-swatch { display: inline-block; vertical-align: middle; }
