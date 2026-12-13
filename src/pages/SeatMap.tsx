@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useSeatHolds } from '../lib/useSeatHolds'
@@ -12,6 +12,7 @@ export default function SeatMap() {
   const [seats, setSeats] = useState<any[]>([])
   const [selectedSeatIds, setSelectedSeatIds] = useState<Set<string>>(new Set())
   const [loading, setLoading] = useState(true)
+  const prevHeldRef = useRef<Set<string>>(new Set())
 
   useEffect(() => {
     if (!showtimeId) return
@@ -19,6 +20,18 @@ export default function SeatMap() {
       .then(([st, s]) => { setShowtime(st); setSeats(s) })
       .finally(() => setLoading(false))
   }, [showtimeId])
+
+  // Re-fetch seats whenever previously-held seats are released so the DB's
+  // is_booked state (set by a completed booking) is reflected immediately.
+  useEffect(() => {
+    if (!showtimeId) return
+    const prevHeld = prevHeldRef.current
+    const anyReleased = [...prevHeld].some(id => !heldByOthers.has(id))
+    if (anyReleased) {
+      api.showtimes.seats(showtimeId).then(setSeats)
+    }
+    prevHeldRef.current = new Set(heldByOthers)
+  }, [heldByOthers])
 
   function toggleSeat(seat: any) {
     if (seat.is_booked || heldByOthers.has(seat.id)) return
