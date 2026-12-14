@@ -4,6 +4,22 @@ A full-stack cinema booking application built with React, Node.js/Express, and S
 
 ---
 
+## Screenshots
+
+| Now Playing | Showtimes |
+|---|---|
+| ![Now Playing](src/assets/first-screen.png) | ![Showtimes](src/assets/second-screen.png) |
+
+| Seat Selection | Checkout |
+|---|---|
+| ![Seat Selection](src/assets/third-screen.png) | ![Checkout](src/assets/fourth-screen.png) |
+
+| Booking Confirmed |
+|---|
+| ![Booking Confirmed](src/assets/fifth-screen.png) |
+
+---
+
 ## Getting Started
 
 ### Prerequisites
