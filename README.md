@@ -47,7 +47,6 @@ PORT=3001
 SUPABASE_URL=http://localhost:54321
 SUPABASE_SERVICE_ROLE_KEY=<service_role key from supabase start>
 CLIENT_URL=http://localhost:5173
-ADMIN_SECRET=<choose a secret for the admin dashboard>
 ```
 
 ### 4. Seed the database (optional)
@@ -75,10 +74,6 @@ npm run dev
 ```
 
 The app is available at `http://localhost:5173`.
-
-### 7. Admin dashboard
-
-Navigate to `http://localhost:5173/admin/login` and enter the value you set for `ADMIN_SECRET` to access the admin dashboard, where you can add movies and schedule showtimes.
 
 ---
 
@@ -125,17 +120,25 @@ Locks database row when booking seats, so that another user cannot simultaneousl
     express-rate-limit 
 
 4) How does the server verify the origin of the incoming request?
-    Supabase auth jwt with anoynmous sign-in so that user's can do guest checkout 
+    Supabase auth jwt with anonynmous sign-in so that user's can do guest checkout 
 
 5) How can we handle high server load?
     in-memory caching for movies and showtimes, NO caching for seats (if I did this then users would erreneously think booked seats were available)
 
 
 ### Assumptions and trade-offs made during development
-1) Trade-offs: 
+- Assumptions
+    1) Guest checkout is preferred in this case
+    2) Theater/screen/seat layout is pre-seeded
+    3) Bookings are immediately confirmed with no payment step
+- Tradeoffs
+    1) Anonymous auth vs full user accounts: removes sign up friction but means no booking history 
+    2) In-memory cache vs redis - in-memory cache does not scale horizontally, but I can't imagine this is really needed for a local cinema.
 
 ### Additional considerations and potential improvements
 1) Add ability for users to create accounts, view booking history, change/cancel bookings
 2) End-to-end tests
-3) Admin dashboard for adding movies and showtimes and checking out customers at front desk
-4) Third-party API integrations: email confirmation, Stripe payment
+3) Admin dashboard for adding/changing movies and showtimes and for allowing customers to purchase tickets at front desk
+4) Third-party API integrations (if this were a real product...): Email confirmation, Stripe payment
+5) Server-side seat holds: currently Supabase Realtime Presence is used to broadcast which seats are being checked out by other users, but more robust constraints would
+be a seat_holds table that enforces this hold at the database level for a certain amount of time while a user is checking out a seat.
